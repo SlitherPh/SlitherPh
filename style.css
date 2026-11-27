@@ -1,0 +1,406 @@
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root {
+    --forest-950: #0f1c14;
+    --forest-800: #1c3324;
+    --forest-600: #2f4d38;
+    --khaki-100: #f2ede0;
+    --khaki-300: #ddd3ba;
+    --venom-500: #c7d94a;
+    --venom-600: #a8bb2f;
+    --clay-500: #b8562f;
+    --ink: #12160f;
+
+    --font-display: 'Fraunces', serif;
+    --font-body: 'Inter', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    font-family: var(--font-body);
+    background: var(--forest-950);
+    color: var(--khaki-100);
+}
+
+#map {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+}
+
+/* ---------- Info panel ---------- */
+#infoPanel {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: 320px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    background: var(--forest-800);
+    border: 1px solid var(--forest-600);
+    border-radius: 10px;
+    padding: 20px;
+    z-index: 500;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+}
+
+#closeInfoPanel {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    background: none;
+    border: none;
+    color: var(--khaki-300);
+    font-size: 20px;
+    cursor: pointer;
+    line-height: 1;
+}
+
+#snakeImage {
+    width: 100%;
+    height: 160px;
+    object-fit: cover;
+    border-radius: 6px;
+    margin-bottom: 12px;
+    border: 1px solid var(--forest-600);
+}
+
+#infoPanel h2 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-style: italic;
+    font-size: 22px;
+    margin: 0 0 6px;
+    color: var(--khaki-100);
+}
+
+#infoPanel p {
+    font-size: 13.5px;
+    line-height: 1.5;
+    margin: 4px 0;
+    color: var(--khaki-300);
+}
+
+#infoPanel hr {
+    border: none;
+    border-top: 1px solid var(--forest-600);
+    margin: 12px 0;
+}
+
+#infoActions {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+}
+
+#verifySightingBtn,
+#removeSightingBtn {
+    flex: 1;
+    border: 1px solid var(--forest-600);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-family: var(--font-body);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#verifySightingBtn {
+    background: var(--venom-500);
+    color: var(--ink);
+    border-color: var(--venom-500);
+}
+#verifySightingBtn:hover {
+    background: var(--venom-600);
+}
+
+#removeSightingBtn {
+    background: transparent;
+    color: var(--clay-500);
+    border-color: var(--clay-500);
+}
+#removeSightingBtn:hover {
+    background: rgba(184, 86, 47, 0.15);
+}
+
+#infoActionStatus.verified-hint {
+    color: var(--venom-500);
+    opacity: 1;
+}
+
+.badge {
+    display: inline-block;
+    background: var(--venom-500);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 999px;
+    margin-bottom: 8px;
+}
+
+/* ---------- Add Sighting button ---------- */
+#addSightingBtn {
+    position: absolute;
+    bottom: 24px;
+    right: 16px;
+    z-index: 500;
+    background: var(--clay-500);
+    color: var(--khaki-100);
+    border: none;
+    padding: 13px 20px;
+    border-radius: 999px;
+    font-family: var(--font-body);
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+    transition: transform 0.15s ease, background 0.15s ease;
+}
+#addSightingBtn:hover {
+    background: #a04c29;
+    transform: translateY(-1px);
+}
+
+#exportDataBtn {
+    position: absolute;
+    bottom: 24px;
+    right: 170px;
+    z-index: 500;
+    background: var(--forest-600);
+    color: var(--khaki-100);
+    border: 1px solid var(--forest-600);
+    padding: 13px 20px;
+    border-radius: 999px;
+    font-family: var(--font-body);
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+    transition: transform 0.15s ease, background 0.15s ease;
+}
+#exportDataBtn:hover {
+    background: #3c624a;
+    transform: translateY(-1px);
+}
+
+@media (max-width: 560px) {
+    #exportDataBtn {
+        right: 16px;
+        bottom: 78px;
+    }
+}
+
+/* ---------- Credits ---------- */
+#credits {
+    position: absolute;
+    bottom: 16px;
+    left: 16px;
+    z-index: 500;
+    background: rgba(15, 28, 20, 0.85);
+    border: 1px solid var(--forest-600);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 12px;
+    line-height: 1.4;
+}
+#credits h3 {
+    font-family: var(--font-display);
+    font-style: italic;
+    margin: 0 0 4px;
+    font-size: 15px;
+    color: var(--venom-500);
+}
+#credits p {
+    margin: 1px 0;
+    color: var(--khaki-300);
+}
+
+/* ---------- Modal ---------- */
+#modalOverlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 12, 8, 0.72);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+#modalOverlay.open {
+    display: flex;
+}
+
+#sightingModal {
+    position: relative;
+    width: 100%;
+    max-width: 420px;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: var(--forest-800);
+    border: 1px solid var(--forest-600);
+    border-radius: 12px;
+    padding: 28px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.55);
+}
+
+#sightingModal h2 {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 700;
+    font-size: 24px;
+    margin: 0 0 18px;
+    color: var(--khaki-100);
+}
+
+#closeModalBtn {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    background: none;
+    border: none;
+    color: var(--khaki-300);
+    font-size: 22px;
+    cursor: pointer;
+    line-height: 1;
+}
+
+.fieldLabel {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--venom-500);
+    margin: 16px 0 6px;
+}
+
+#sightingForm input[type="text"],
+#sightingForm input[type="number"],
+#sightingForm input[type="date"],
+#sightingForm input[type="file"],
+#sightingForm select {
+    width: 100%;
+    padding: 9px 10px;
+    background: var(--forest-950);
+    border: 1px solid var(--forest-600);
+    border-radius: 6px;
+    color: var(--khaki-100);
+    font-family: var(--font-body);
+    font-size: 13.5px;
+    margin-bottom: 8px;
+}
+
+#sightingForm select:disabled {
+    opacity: 0.5;
+}
+
+#imagePreview {
+    width: 100%;
+    max-height: 160px;
+    object-fit: cover;
+    border-radius: 6px;
+    margin-top: 8px;
+    border: 1px solid var(--forest-600);
+}
+
+#verifyRow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+}
+
+#verifyBtn {
+    background: var(--forest-600);
+    color: var(--khaki-100);
+    border: 1px solid var(--forest-600);
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+}
+#verifyBtn:hover {
+    background: #3c624a;
+}
+
+#verifyStatus {
+    font-family: var(--font-mono);
+    font-size: 12px;
+}
+#verifyStatus.verified { color: var(--venom-500); }
+#verifyStatus.failed { color: var(--clay-500); }
+
+#locationToggle {
+    display: flex;
+    gap: 16px;
+    font-size: 13px;
+    color: var(--khaki-300);
+    margin-bottom: 8px;
+}
+#locationToggle label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+}
+
+.hint {
+    font-size: 12px;
+    color: var(--khaki-300);
+    opacity: 0.8;
+    margin: 4px 0;
+}
+.hint.error {
+    color: var(--clay-500);
+    opacity: 1;
+}
+
+#submitSightingBtn {
+    width: 100%;
+    margin-top: 18px;
+    background: var(--venom-500);
+    color: var(--ink);
+    border: none;
+    padding: 12px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+}
+#submitSightingBtn:hover {
+    background: var(--venom-600);
+}
+
+/* Leaflet marker popups readability tweak not needed since we use custom icons */
+.verified-pin {
+    background: var(--venom-500);
+    border: 2px solid var(--ink);
+    border-radius: 50%;
+    width: 16px;
+    height: 16px;
+    box-shadow: 0 0 0 4px rgba(199, 217, 74, 0.35);
+}
+.unverified-pin {
+    background: var(--clay-500);
+    border: 2px solid var(--ink);
+    border-radius: 50%;
+    width: 14px;
+    height: 14px;
+}
+
+@media (max-width: 480px) {
+    #infoPanel {
+        width: calc(100% - 32px);
+    }
+}

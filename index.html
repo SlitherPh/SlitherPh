@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Snake Diversity Map</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<div id="map"></div>
+
+<div id="infoPanel">
+    <button id="closeInfoPanel" aria-label="Close">&times;</button>
+    <img id="snakeImage" src="" alt="" style="display:none;">
+    <h2 id="snakeName">Click a marker</h2>
+    <span id="snakeVerifiedBadge" class="badge" style="display:none;">
+        Verified
+    </span>
+
+    <p id="snakeRegion"></p>
+    <p id="snakeFamily"></p>
+    <p id="snakeVenom"></p>
+    <p id="snakeStatus"></p>
+
+    <hr>
+
+    <p id="snakeUploader"></p>
+    <p id="snakeDate"></p>
+
+    <p id="syncStatus" role="status"></p><p id="readError" role="alert"></p>
+</div>
+
+<button id="addSightingBtn">+ Add Sighting</button>
+<button id="exportDataBtn">Export JSON</button>
+
+<div id="credits">
+    <h3>Slither Philippines</h3>
+    <p>Credits:</p>
+    <p>Jan Christopher Rebujon</p>
+</div>
+
+<div id="modalOverlay">
+    <div id="sightingModal">
+        <button id="closeModalBtn" aria-label="Close">&times;</button>
+        <h2>Add a Sighting</h2>
+
+        <form id="sightingForm">
+            <label class="fieldLabel">Photo</label>
+            <input type="file" id="sightingImage" accept="image/*">
+            <img id="imagePreview" style="display:none;">
+
+            <label class="fieldLabel">Species</label>
+            <input
+                type="text"
+                id="sightingSpecies" maxlength="120"
+                placeholder="e.g. Naja philippinensis"
+                required
+            >
+
+            <p class="hint">New sightings appear publicly as unverified.</p>
+
+            <label class="fieldLabel">Location</label>
+
+            <div id="locationToggle">
+                <label>
+                    <input type="radio" name="locMode" value="search" checked>
+                    Search location
+                </label>
+
+                <label>
+                    <input type="radio" name="locMode" value="manual">
+                    Enter coordinates
+                </label>
+            </div>
+
+            <div id="locationSearchBlock">
+                <select id="countrySelect">
+                    <option value="">Select country...</option>
+                </select>
+
+                <select id="stateSelect" disabled>
+                    <option value="">Select province/state...</option>
+                </select>
+
+                <p class="hint">
+                    The marker will use the approximate center of your
+                    selected province/state.
+                </p>
+
+                <p id="geocodeStatus" class="hint"></p>
+            </div>
+
+            <div id="locationManualBlock" style="display:none;">
+                <input
+                    type="number"
+                    step="any"
+                    id="manualLat"
+                    placeholder="Latitude (e.g. 14.5995)"
+                >
+                <input
+                    type="number"
+                    step="any"
+                    id="manualLng"
+                    placeholder="Longitude (e.g. 120.9842)"
+                >
+            </div>
+
+            <label class="fieldLabel">Uploaded by</label>
+            <input
+                type="text"
+                id="uploaderName" maxlength="80"
+                placeholder="Your name"
+                required
+            >
+
+            <label class="fieldLabel">Date of upload</label>
+            <input type="date" id="uploadDate" required>
+
+            <p id="formError" class="hint error"></p>
+            <button type="submit" id="submitSightingBtn">Add to map</button>
+        </form>
+    </div>
+</div>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script type="module" src="script.js"></script>
+
+</body>
+</html>
