@@ -5,6 +5,71 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getDatabase, ref, onValue, push } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
+const snakeCandidates = new Map([
+    ["reticulated python", "Reticulated python (Malayopython reticulatus)"],
+    ["yellow-lipped sea krait", "Yellow-lipped sea krait (Laticauda colubrina)"],
+    ["Philippine cobra", "Philippine cobra (Naja philippinensis)"],
+    ["Samar cobra", "Samar cobra (Naja samarensis)"]
+]);
+
+let snakeClassifierPromise;
+
+async function identifySnakePhoto(photo) {
+    if (!snakeClassifierPromise) {
+        snakeClassifierPromise = (async () => {
+            const { pipeline, env } = await import(
+                "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2"
+            );
+            env.allowLocalModels = false;
+            env.backends.onnx.wasm.numThreads = 1;
+
+            return pipeline(
+                "zero-shot-image-classification",
+                "Xenova/clip-vit-base-patch32",
+                { device: "wasm", dtype: "q8" }
+            );
+        })().catch(error => {
+            snakeClassifierPromise = undefined;
+            throw error;
+        });
+    }
+
+    const classifier = await snakeClassifierPromise;
+    const labels = [...snakeCandidates.keys(), "another snake species", "no snake"];
+    const [first, second] = await classifier(photo, labels);
+
+    if (!first || !second || first.score < 0.85 ||
+        first.score - second.score < 0.30) {
+        return null;
+    }
+    return snakeCandidates.get(first.label) ?? null;
+}
+
+async function suggestSpecies(photo) {
+    let timer;
+    try {
+        return await Promise.race([
+            identifySnakePhoto(photo),
+            new Promise(resolve => {
+                timer = setTimeout(() => resolve(null), 30000);
+            })
+        ]);
+    } catch (error) {
+        console.warn("Photo suggestion unavailable", error);
+        return null;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+function sightingTitle(sighting) {
+    if (sighting.species) return sighting.species;
+    if (sighting.suggestedSpecies) {
+        return `Uploader did not give a species name, this is likely: ${sighting.suggestedSpecies}.`;
+    }
+    return "Unidentified snake";
+}
+
 const app = initializeApp({
     projectId: "slither-ph",
     appId: "1:143643881050:web:43e11fddc0399c1bf77263",
@@ -98,7 +163,10 @@ function showInfoPanel(index) {
         snakeImage.style.display = "none";
     }
 
-    snakeName.textContent = sighting.species || "Unidentified sighting";
+    snakeName.textContent = sightingTitle(sighting);
+    if (!sighting.species && sighting.suggestedSpecies) {
+        snakeName.textContent += " (AI suggestion)";
+    }
 
     snakeVerifiedBadge.textContent = sighting.verified ? "Verified" : "Unverified";
     snakeVerifiedBadge.style.display = "inline-block";
@@ -558,7 +626,7 @@ sightingForm.addEventListener("submit", async (event) => {
         label = resolvedLabel;
     }
 
-    if (!species || !uploader || !date) {
+    if (!uploader || !date) {
         formError.textContent =
             "Please fill in all required fields.";
         return;
@@ -574,7 +642,26 @@ sightingForm.addEventListener("submit", async (event) => {
     submit.textContent = "Saving…";
     try {
         const image = await preparePhoto(photoInput.files[0]);
-        await push(reports, { species, uploader, date, lat, lng, locationLabel: label, image, verified: false });
+        let suggestedSpecies = null;
+        if (!species && image) {
+            submit.textContent = "Checking photo...";
+            suggestedSpecies = await suggestSpecies(image);
+        }
+
+        const report = {
+            species, uploader, date, lat, lng,
+            locationLabel: label, image, verified: false
+        };
+        if (suggestedSpecies) report.suggestedSpecies = suggestedSpecies;
+
+        submit.textContent = "Saving...";
+        await push(reports, report);
+
+        if (!species) {
+            alert(suggestedSpecies
+                ? `AI suggestion (unverified)\n\n${sightingTitle(report)}`
+                : "Sighting saved as Unidentified snake.");
+        }
     } catch (error) {
         console.error(error);
         formError.textContent = "Could not save. Check your connection, photo format, and database rules.";
@@ -596,6 +683,7 @@ function exportSightingsAsJSON() {
         count: sightings.length,
         sightings: sightings.map((sighting) => ({
             species: sighting.species || "",
+            suggestedSpecies: sighting.suggestedSpecies || null,
             verified: !!sighting.verified,
             uploader: sighting.uploader || "",
             date: sighting.date || "",

@@ -53,13 +53,9 @@
             <input type="file" id="sightingImage" accept="image/*">
             <img id="imagePreview" style="display:none;">
 
-            <label class="fieldLabel">Species</label>
-            <input
-                type="text"
-                id="sightingSpecies" maxlength="120"
-                placeholder="e.g. Naja philippinensis"
-                required
-            >
+            <label class="fieldLabel" for="sightingSpecies">Species (optional)</label>
+            <input type="text" id="sightingSpecies" maxlength="120"
+       placeholder="Leave blank for a photo-based AI suggestion">
 
             <p class="hint">New sightings appear publicly as unverified.</p>
 
