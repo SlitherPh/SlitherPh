@@ -4,6 +4,7 @@
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getDatabase, ref, onValue, push } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+import { reviewProvinces } from "./review-provinces.js";
 
 const snakeCandidates = new Map([
     ["reticulated python", "Reticulated python (Malayopython reticulatus)"],
@@ -76,7 +77,8 @@ const app = initializeApp({
     databaseURL: "https://slither-ph-default-rtdb.asia-southeast1.firebasedatabase.app"
 });
 const database = getDatabase(app);
-const reports = ref(database, "sightings");
+const simulation = new URLSearchParams(location.search).get("simulation") === "1";
+const reports = ref(database, simulation ? "reviewTestSubmissions" : "sightings");
 const syncStatus = document.getElementById("syncStatus");
 let connected = false;
 let saving = false;
@@ -114,6 +116,18 @@ function makeIcon(verified) {
 function renderMarkers() {
     markersLayer.clearLayers();
 
+    if (simulation) {
+        for (const [province, coordinates] of reviewProvinces) {
+            const count = provinceSightings(province).length;
+            if (!count) continue;
+            const marker = L.marker(coordinates, { icon: makeIcon(false) });
+            marker.bindTooltip(`${province}: ${count} test sightings`);
+            marker.on("click", () => showProvince(province));
+            marker.addTo(markersLayer);
+        }
+        return;
+    }
+
     sightings.forEach((sighting, index) => {
         if (
             typeof sighting.lat !== "number" ||
@@ -148,6 +162,36 @@ const snakeStatus = document.getElementById("snakeStatus");
 
 
 let currentPanelIdx = null;
+let selectedProvince = "";
+const provinceSelect = document.getElementById("provinceSightings");
+const provinceSelectLabel = document.getElementById("provinceSightingsLabel");
+
+function provinceSightings(province) {
+    const label = `${province}, Philippines (approximate center)`;
+    return sightings.filter(sighting => sighting.locationLabel === label);
+}
+
+function showProvince(province, preferredId) {
+    selectedProvince = province;
+    const entries = provinceSightings(province);
+    provinceSelect.replaceChildren();
+    for (const entry of entries) {
+        const status = entry.verified ? "Verified" : "Unverified";
+        provinceSelect.add(new Option(`${sightingTitle(entry)} · ${status} · ${entry.date}`, entry.id));
+    }
+    provinceSelect.hidden = provinceSelectLabel.hidden = entries.length === 0;
+    provinceSelectLabel.textContent = `${province}: ${entries.length} test sightings. Choose a record.`;
+    if (entries.some(entry => entry.id === preferredId)) provinceSelect.value = preferredId;
+    showInfoPanel(sightings.findIndex(sighting => sighting.id === provinceSelect.value));
+}
+
+provinceSelect.addEventListener("change", () => {
+    showInfoPanel(sightings.findIndex(sighting => sighting.id === provinceSelect.value));
+});
+
+snakeImage.addEventListener("error", () => {
+    snakeImage.style.display = "none";
+});
 
 function showInfoPanel(index) {
     const sighting = sightings[index];
@@ -156,8 +200,11 @@ function showInfoPanel(index) {
 
     currentPanelIdx = index;
 
-    if (sighting.image) {
-        snakeImage.src = sighting.image;
+    const image = secureImageUrl(sighting.image) ||
+        (typeof sighting.image === "string" && sighting.image.startsWith("data:image/jpeg;base64,")
+            ? sighting.image : null);
+    if (image) {
+        snakeImage.src = image;
         snakeImage.style.display = "block";
     } else {
         snakeImage.style.display = "none";
@@ -169,6 +216,7 @@ function showInfoPanel(index) {
     }
 
     snakeVerifiedBadge.textContent = sighting.verified ? "Verified" : "Unverified";
+    if (simulation) snakeVerifiedBadge.textContent += " (simulation)";
     snakeVerifiedBadge.style.display = "inline-block";
     snakeVerifiedBadge.style.backgroundColor = sighting.verified ? "" : "#785223";
 
@@ -193,6 +241,8 @@ function showInfoPanel(index) {
 
 function clearInfoPanel() {
     currentPanelIdx = null;
+    selectedProvince = "";
+    provinceSelect.hidden = provinceSelectLabel.hidden = true;
     snakeName.textContent = "Click a marker";
     snakeVerifiedBadge.style.display = "none";
     snakeImage.style.display = "none";
@@ -231,6 +281,7 @@ function openModal() {
     document.getElementById("uploadDate").value =
         new Date().toISOString().slice(0, 10);
 
+    if (simulation) return;
     if (countryCache.length === 0) {
         loadCountries();
     } else if (countrySelect.value && !stateSelect.value) {
@@ -242,28 +293,79 @@ function closeModal() {
     if (saving) return;
     modalOverlay.classList.remove("open");
     sightingForm.reset();
-    imagePreview.removeAttribute("src");
-
-    document.getElementById("imagePreview").style.display = "none";
+    updatePhotoPreview();
     formError.textContent = "";
     geocodeStatus.textContent = "";
 
-    resetLocationDropdowns();
+    if (!simulation) resetLocationDropdowns();
 }
 
 /* ---------- Image upload ---------- */
 
 const photoInput = document.getElementById("sightingImage");
+const photoLink = document.getElementById("sightingImageUrl");
 const imagePreview = document.getElementById("imagePreview");
 let previewUrl;
 
-photoInput.addEventListener("change", () => {
+function secureImageUrl(value) {
+    if (typeof value !== "string" || !value.trim()) return null;
+    try {
+        const url = new URL(value.trim());
+        if (url.protocol === "https:" && !url.username && !url.password && url.href.length <= 2048) {
+            return url.href;
+        }
+    } catch {
+        return null;
+    }
+    return null;
+}
+
+function updatePhotoPreview() {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     const file = photoInput.files[0];
-    previewUrl = file && URL.createObjectURL(file);
-    imagePreview.style.display = file ? "block" : "none";
-    if (file) imagePreview.src = previewUrl;
+    previewUrl = file ? URL.createObjectURL(file) : null;
+    const source = previewUrl || secureImageUrl(photoLink.value);
+    imagePreview.style.display = source ? "block" : "none";
+    if (source) imagePreview.src = source;
+    else imagePreview.removeAttribute("src");
+}
+
+photoInput.addEventListener("change", () => {
+    if (photoInput.files.length) photoLink.value = "";
+    updatePhotoPreview();
 });
+
+photoLink.addEventListener("input", () => {
+    if (photoLink.value.trim()) photoInput.value = "";
+    updatePhotoPreview();
+});
+
+imagePreview.addEventListener("error", () => {
+    imagePreview.style.display = "none";
+});
+
+async function resolvePhotoLink(input) {
+    const url = secureImageUrl(input);
+    if (!url) throw new Error("Paste a public HTTPS link to the image itself.");
+
+    const image = new Image();
+    image.referrerPolicy = "no-referrer";
+    image.src = url;
+    let timer;
+    try {
+        await Promise.race([
+            image.decode(),
+            new Promise((_, reject) => {
+                timer = setTimeout(() => reject(new Error("Image link timed out.")), 8000);
+            })
+        ]);
+        return url;
+    } catch {
+        throw new Error("This link did not load as an image. Try another link or upload the file.");
+    } finally {
+        clearTimeout(timer);
+    }
+}
 
 async function preparePhoto(file) {
     if (!file) return null;
@@ -287,6 +389,29 @@ async function preparePhoto(file) {
 const countrySelect = document.getElementById("countrySelect");
 const stateSelect = document.getElementById("stateSelect");
 const geocodeStatus = document.getElementById("geocodeStatus");
+const simulationProvince = document.getElementById("simulationProvince");
+
+if (simulation) {
+    document.getElementById("simulationNotice").hidden = false;
+    document.getElementById("locationToggle").hidden = true;
+    document.getElementById("locationSearchBlock").hidden = true;
+    document.getElementById("simulationLocation").hidden = false;
+    document.getElementById("uploaderFields").hidden = true;
+    document.getElementById("uploaderName").required = false;
+    document.getElementById("exportDataBtn").hidden = true;
+    document.getElementById("sightingSpecies").placeholder = "Optional sample species name";
+    document.getElementById("submissionHint").textContent = "Practice submissions appear as unverified test sightings.";
+    const sampleButton = document.getElementById("useReviewPhoto");
+    sampleButton.hidden = false;
+    sampleButton.addEventListener("click", () => {
+        photoInput.value = "";
+        photoLink.value = new URL("./review-sample.png", location.href).href;
+        updatePhotoPreview();
+    });
+    for (const province of reviewProvinces.keys()) {
+        simulationProvince.add(new Option(province, province));
+    }
+}
 
 const locationSearchBlock = document.getElementById(
     "locationSearchBlock"
@@ -581,7 +706,7 @@ sightingForm.addEventListener("submit", async (event) => {
         .getElementById("sightingSpecies")
         .value.trim();
 
-    const uploader = document
+    const uploader = simulation ? "Reviewer test" : document
         .getElementById("uploaderName")
         .value.trim();
 
@@ -595,7 +720,16 @@ sightingForm.addEventListener("submit", async (event) => {
     let lng;
     let label;
 
-    if (locMode === "manual") {
+    if (simulation) {
+        const province = simulationProvince.value;
+        const coordinates = reviewProvinces.get(province);
+        if (!coordinates) {
+            formError.textContent = "Choose a province.";
+            return;
+        }
+        [lat, lng] = coordinates;
+        label = `${province}, Philippines (approximate center)`;
+    } else if (locMode === "manual") {
         lat = parseFloat(
             document.getElementById("manualLat").value
         );
@@ -640,10 +774,13 @@ sightingForm.addEventListener("submit", async (event) => {
     saving = true;
     submit.disabled = true;
     submit.textContent = "Saving…";
+    let preparingImage = true;
     try {
-        const image = await preparePhoto(photoInput.files[0]);
+        const link = photoLink.value.trim();
+        const image = link ? await resolvePhotoLink(link) : await preparePhoto(photoInput.files[0]);
+        preparingImage = false;
         let suggestedSpecies = null;
-        if (!species && image) {
+        if (!simulation && !species && image && !link) {
             submit.textContent = "Checking photo...";
             suggestedSpecies = await suggestSpecies(image);
         }
@@ -652,19 +789,24 @@ sightingForm.addEventListener("submit", async (event) => {
             species, uploader, date, lat, lng,
             locationLabel: label, image, verified: false
         };
+        if (simulation) report.synthetic = true;
         if (suggestedSpecies) report.suggestedSpecies = suggestedSpecies;
 
         submit.textContent = "Saving...";
-        await push(reports, report);
+        const saved = await push(reports, report);
 
-        if (!species) {
+        if (simulation) {
+            showProvince(simulationProvince.value, saved.key);
+        } else if (!species) {
             alert(suggestedSpecies
                 ? `AI suggestion (unverified)\n\n${sightingTitle(report)}`
                 : "Sighting saved as Unidentified snake.");
         }
     } catch (error) {
         console.error(error);
-        formError.textContent = "Could not save. Check your connection, photo format, and database rules.";
+        formError.textContent = preparingImage && photoLink.value.trim()
+            ? error.message
+            : "Could not save. Check your connection, photo format, and database rules.";
         return;
     } finally {
         saving = false;
@@ -733,18 +875,42 @@ onValue(ref(database, ".info/connected"), snapshot => {
     connected = snapshot.val() === true;
     syncStatus.textContent = connected ? "" : "Connecting to the sightings database…";
 });
-onValue(reports, snapshot => {
+function updateSightings(next) {
     const selectedId = sightings[currentPanelIdx]?.id;
-    sightings = [];
-    snapshot.forEach(child => {
-        sightings.push({ ...child.val(), id: child.key });
-    });
+    sightings = next;
     renderMarkers();
-    if (selectedId) {
+    if (simulation && selectedProvince) {
+        showProvince(selectedProvince, selectedId);
+    } else if (selectedId) {
         const index = sightings.findIndex(item => item.id === selectedId);
         if (index >= 0) showInfoPanel(index);
         else clearInfoPanel();
     }
-}, () => {
+}
+
+function readSightings(snapshot) {
+    const entries = [];
+    snapshot.forEach(child => {
+        entries.push({ ...child.val(), id: child.key });
+    });
+    return entries;
+}
+
+function showReadError() {
     document.getElementById("readError").textContent = "Could not load sightings. Check the Firebase read rules.";
-});
+}
+
+if (simulation) {
+    let examples = [];
+    let practiceSubmissions = [];
+    onValue(ref(database, "reviewTestSeed"), snapshot => {
+        examples = readSightings(snapshot);
+        updateSightings([...examples, ...practiceSubmissions]);
+    }, showReadError);
+    onValue(reports, snapshot => {
+        practiceSubmissions = readSightings(snapshot);
+        updateSightings([...examples, ...practiceSubmissions]);
+    }, showReadError);
+} else {
+    onValue(reports, snapshot => updateSightings(readSightings(snapshot)), showReadError);
+}

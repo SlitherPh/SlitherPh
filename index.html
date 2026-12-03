@@ -15,8 +15,11 @@
 
 <div id="infoPanel">
     <button id="closeInfoPanel" aria-label="Close">&times;</button>
-    <img id="snakeImage" src="" alt="" style="display:none;">
+    <img id="snakeImage" alt="Sighting photo" referrerpolicy="no-referrer" style="display:none;">
     <h2 id="snakeName">Click a marker</h2>
+    <p id="simulationNotice" role="status" hidden>Reviewer simulation. All sightings shown here are test records.</p>
+    <label id="provinceSightingsLabel" for="provinceSightings" hidden>View a sighting from this province</label>
+    <select id="provinceSightings" hidden></select>
     <span id="snakeVerifiedBadge" class="badge" style="display:none;">
         Verified
     </span>
@@ -49,15 +52,19 @@
         <h2>Add a Sighting</h2>
 
         <form id="sightingForm">
-            <label class="fieldLabel">Photo</label>
+            <label class="fieldLabel" for="sightingImage">Upload a photo</label>
             <input type="file" id="sightingImage" accept="image/*">
-            <img id="imagePreview" style="display:none;">
+            <label class="fieldLabel" for="sightingImageUrl">Or paste a direct image link</label>
+            <input type="url" id="sightingImageUrl" maxlength="2048" placeholder="https://…" aria-describedby="imageLinkHint">
+            <p id="imageLinkHint" class="hint">Use a public HTTPS link that opens the image itself.</p>
+            <button type="button" id="useReviewPhoto" hidden>Use sample image link</button>
+            <img id="imagePreview" alt="Sighting photo preview" referrerpolicy="no-referrer" style="display:none;">
 
             <label class="fieldLabel" for="sightingSpecies">Species (optional)</label>
             <input type="text" id="sightingSpecies" maxlength="120"
        placeholder="Leave blank for a photo-based AI suggestion">
 
-            <p class="hint">New sightings appear publicly as unverified.</p>
+            <p id="submissionHint" class="hint">New sightings appear publicly as unverified.</p>
 
             <label class="fieldLabel">Location</label>
 
@@ -71,6 +78,13 @@
                     <input type="radio" name="locMode" value="manual">
                     Enter coordinates
                 </label>
+            </div>
+
+            <div id="simulationLocation" hidden>
+                <label for="simulationProvince">Province</label>
+                <select id="simulationProvince">
+                    <option value="">Select province…</option>
+                </select>
             </div>
 
             <div id="locationSearchBlock">
@@ -105,13 +119,15 @@
                 >
             </div>
 
-            <label class="fieldLabel">Uploaded by</label>
-            <input
-                type="text"
-                id="uploaderName" maxlength="80"
-                placeholder="Your name"
-                required
-            >
+            <div id="uploaderFields">
+                <label class="fieldLabel" for="uploaderName">Uploaded by</label>
+                <input
+                    type="text"
+                    id="uploaderName" maxlength="80"
+                    placeholder="Your name"
+                    required
+                >
+            </div>
 
             <label class="fieldLabel">Date of upload</label>
             <input type="date" id="uploadDate" required>

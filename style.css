@@ -285,6 +285,7 @@ html, body {
 }
 
 #sightingForm input[type="text"],
+#sightingForm input[type="url"],
 #sightingForm input[type="number"],
 #sightingForm input[type="date"],
 #sightingForm input[type="file"],
@@ -340,6 +341,11 @@ html, body {
 }
 #verifyStatus.verified { color: var(--venom-500); }
 #verifyStatus.failed { color: var(--clay-500); }
+
+#locationToggle[hidden],
+#exportDataBtn[hidden] {
+    display: none;
+}
 
 #locationToggle {
     display: flex;
